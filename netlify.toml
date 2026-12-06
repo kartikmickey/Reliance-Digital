@@ -4,6 +4,10 @@
   functions = "netlify/functions"
 
 [build.environment]
+  # Netlify's secret scanner flags env values that appear in the build output. These REACT_APP_* values are
+  # public by design (a public API URL and the Firebase *web* config, which security rules protect), so skip them.
+  # GEMINI_API_KEY is NOT listed: it is a real secret and never reaches the browser bundle.
+  SECRETS_SCAN_OMIT_KEYS = "REACT_APP_API_URL,REACT_APP_FIREBASE_API_KEY,REACT_APP_FIREBASE_AUTH_DOMAIN,REACT_APP_FIREBASE_PROJECT_ID,REACT_APP_FIREBASE_APP_ID,REACT_APP_SITE_URL,REACT_APP_CLOUDINARY_CLOUD_NAME,REACT_APP_CLOUDINARY_UPLOAD_PRESET"
   # CRA treats warnings as errors when CI=true; keep the deploy from failing on lint warnings.
   CI = "false"
 
