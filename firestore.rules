@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    // Admins are the users that have a document at admins/{uid}. Created by hand in the console only.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      allow read: if isOwner(uid);   // lets the app ask "am I an admin?"
+      allow write: if false;
+    }
+
+    // users/{uid}: cart, wishlist, saved addresses - only the owner can touch it.
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['cart', 'wishlist', 'addresses', 'updatedAt'])
+        && request.resource.data.get('cart', []).size() <= 50
+        && request.resource.data.get('wishlist', []).size() <= 200
+        && request.resource.data.get('addresses', []).size() <= 10;
+    }
+
+    // Catalogue: public to read, admin-only to change.
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      // One review per signed-in user (document id = their uid).
+      match /reviews/{uid} {
+        allow read: if true;
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'rating', 'text', 'createdAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+    }
+
+    // Coupons: a shopper can look up a code they know, but cannot list them all.
+    match /coupons/{code} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+
+    // Orders: owner can create + read their own; admins can read all and change only `status`.
+    match /orders/{orderId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 50;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,20 @@
+[build]
+  command = "REACT_APP_SITE_URL=$URL npm run build"
+  publish = "build"
+  functions = "netlify/functions"
+
+[build.environment]
+  # CRA treats warnings as errors when CI=true; keep the deploy from failing on lint warnings.
+  CI = "false"
+
+# Single-page-app routing (also in public/_redirects). Real files and functions win first.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[dev]
+  command = "PORT=3010 BROWSER=none npm start"
+  targetPort = 3010
+  port = 8888
+  framework = "#custom"

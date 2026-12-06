@@ -24,3 +24,10 @@ yarn-error.log*
 
 # Local Netlify folder
 .netlify
+
+# local env (may contain secrets)
+.env
+.vercel
+
+# netlify local state
+.netlify

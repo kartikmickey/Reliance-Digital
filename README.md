@@ -1,70 +1,78 @@
-# Getting Started with Create React App
+# VoltKart - full-stack electronics store with an AI shopping assistant
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+![CI](https://github.com/kartikmickey/Reliance-Digital/actions/workflows/ci.yml/badge.svg)
 
-## Available Scripts
+A responsive e-commerce app (React 18, Chakra UI, Firebase, Netlify Functions, Gemini) with per-user cloud data,
+an admin dashboard and a retrieval-grounded AI assistant. Everything runs on **free tiers** (no card needed).
 
-In the project directory, you can run:
+> Portfolio project: a demo store. Payments are simulated; product images belong to their owners.
 
-### `npm start`
+## Highlights
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- **AI shopping assistant** - ask "best laptop under ₹50,000 for students". A local intent parser (category, budget, brand,
+  use-case) retrieves candidate products; a Netlify Function sends **only those candidates** to Google Gemini, which explains the
+  best pick. Grounded in the catalogue (no invented products or prices), key stays server-side, and it degrades to a rule-based
+  answer if the API is unavailable.
+- **Firebase Auth + Firestore** - email/password accounts. Cart, wishlist, saved addresses and orders are stored per user,
+  loaded on login (guest cart is merged in) and wiped from the device on logout.
+- **Admin dashboard (`/admin`)** - product CRUD with multiple images, specs and stock; order status management;
+  coupons; revenue / best-seller / low-stock stats. Access = a document in `admins/{uid}`, enforced by security rules.
+- **Reviews** - one review per user per product (edit / delete own).
+- **Security rules** (`firestore.rules`) - users only read their own data; products are public-read / admin-write; orders can be
+  created by their owner and only have `status` changed by admins.
+- **Fully responsive**, dark mode, skeleton loaders, error/retry states, lazy-loaded routes, shareable filter URLs.
+- **Tests + CI** - Jest/React Testing Library for cart maths, coupon rules, route guards and the assistant parser; GitHub Actions runs tests and a production build.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Design decisions and trade-offs
 
-### `npm test`
+| Decision | Why |
+| --- | --- |
+| Firestore (NoSQL) with per-user documents | Free without a card; reads are always "my data" or "the catalogue"; rules are simple to reason about |
+| Catalogue fetched once, filtered client-side | ~tens of products: instant UI, no request per click |
+| Gemini behind a serverless function, candidates only | Keeps the key private, limits cost, prevents hallucinated products |
+| Admin = `admins` collection, not custom claims | Custom claims need Cloud Functions (paid plan) |
+| Stock and coupons are **not** server-validated | Doing this securely needs Cloud Functions; a production store would decrement stock and verify coupons in a transaction on the server |
+| Payments simulated | No real card data is collected |
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Architecture
 
-### `npm run build`
+```
+src/
+  api/        catalogue client (Firestore -> hosted API -> bundled JSON fallback; client-side filter/sort/paginate)
+  services/   auth (Firebase | demo), userData, orders, reviews, coupons, admin, assistant (intent parser + Gemini call)
+  context/    ShopContext (cart/wishlist/compare/recent + cloud sync), AuthContext (user + admin flag)
+  components/ Navbar, ProductCard, ProductRail, AssistantWidget, ProtectedRoute, ...
+  pages/      Home, CategoryPage, ProductDetails, Cart, Checkout, Orders, Wishlist, Compare, Admin, ...
+netlify/functions/chat.mjs   serverless Gemini proxy
+firestore.rules              security rules
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Run locally
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```bash
+npm install
+cp .env.example .env     # optional - see below
+npm start
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+| Variable | Purpose |
+| --- | --- |
+| `REACT_APP_API_URL` | json-server compatible product API (defaults to the hosted one) |
+| `REACT_APP_FIREBASE_*` | Firebase web config. Omit to use local demo auth |
+| `GEMINI_API_KEY` | Free key from aistudio.google.com/apikey. Server-side only. Enables AI replies |
 
-### `npm run eject`
+## Deploy (Netlify, free)
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Import the repo into Netlify. Publish `firestore.rules` in the Firebase console. Build settings come from `netlify.toml`. Set `GEMINI_API_KEY` and the four
+`REACT_APP_FIREBASE_*` variables (Site configuration -> Environment variables), then add the site's domain to Firebase
+Authentication -> Settings -> Authorized domains. To run the AI function locally use `npx netlify dev`.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Becoming an admin
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+Sign up, copy your UID from Firebase Authentication, then create a document in the `admins` collection whose ID is that UID.
+Open `/admin` and use **Products -> Import starter catalogue** to seed Firestore.
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## Ideas to extend
 
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Cloud Functions for stock decrement and server-side coupon checks, streaming AI responses, vector search over product specs,
+Stripe test-mode checkout, Cypress end-to-end tests, TypeScript.
